@@ -1,12 +1,8 @@
 # Host Fontconfig for Flatpak
 
-Flatpak exposes host fonts, but uses the runtime's Fontconfig rules. This can
-produce worse fallback for languages whose host distro has tuned font aliases.
+Flatpak exposes host fonts but uses the runtime Fontconfig rules. Fallback can be worse for languages where the host distro has tuned its font aliases.
 
-`sync` copies the host's Fontconfig snippets into a Flatpak-only configuration.
-It copies dereferenced files, because distro `conf.d` entries are commonly
-symlinks that do not resolve correctly inside a sandbox. Re-run `sync` after a
-Fontconfig package update or after changing host Fontconfig rules.
+`sync` copies the host Fontconfig snippets into a Flatpak-only config. It copies dereferenced files because distro `conf.d` entries are commonly symlinks that do not resolve correctly inside the sandbox. Re-run `sync` after a Fontconfig package update or after changing host Fontconfig rules.
 
 ## Install
 
