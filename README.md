@@ -2,6 +2,8 @@
 
 Use your Linux distribution’s font fallback rules in Flatpak apps. This can help when text looks different in the Flatpak version of an app, such as Thai text showing up in FreeSerif instead of Noto Sans Thai.
 
+![Thai channel names rendered at the same size in FreeSerif before sync and Noto Sans Thai after sync](assets/thai-fallback.png)
+
 ## Apply
 
 Run as your regular user, without `sudo`. This affects **all Flatpak apps for your account**.
