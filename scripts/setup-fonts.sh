@@ -2,10 +2,8 @@
 
 set -e
 
-DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak-fontconfig"
-HOST_CONF_DIR="$DATA_DIR/conf.d"
-ROOT_CONFIG="$DATA_DIR/fonts.conf"
-REPO_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+DATA_DIR=$DATA_HOME/flatpak-fontconfig
 
 usage() {
     cat <<EOF
@@ -27,6 +25,21 @@ sync() {
         exit 1
     }
 
+    # Build the snapshot before replacing a working installation.
+    mkdir -p "$DATA_HOME"
+    staging=$(mktemp -d "$DATA_HOME/.flatpak-fontconfig.XXXXXXXX")
+    trap 'rm -rf "$staging"' EXIT
+    mkdir "$staging/conf.d"
+    cp -L /etc/fonts/conf.d/[0-9]*.conf "$staging/conf.d/"
+    cat >"$staging/fonts.conf" <<'EOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <include>/etc/fonts/conf.d/50-flatpak.conf</include>
+  <include>conf.d</include>
+</fontconfig>
+EOF
+
     if [[ -e "$HOME/.config/fontconfig/conf.d/99-flatpak-host-sync.conf" ]]; then
         rm -f "$HOME/.config/fontconfig/conf.d/99-flatpak-host-sync.conf" \
               "$HOME/.config/fontconfig/conf.d/99-system-ui.conf"
@@ -38,13 +51,12 @@ sync() {
     fi
 
     rm -rf "$DATA_DIR"
-    mkdir -p "$HOST_CONF_DIR"
-    find -L /etc/fonts/conf.d -maxdepth 1 -type f -name '[0-9]*.conf' ! -name '50-user.conf' \
-        -exec cp -L -t "$HOST_CONF_DIR" {} +
-    install -m644 "$REPO_ROOT/configs/flatpak-fontconfig.conf" "$ROOT_CONFIG"
+    mv "$staging" "$DATA_DIR"
+    trap - EXIT
     flatpak override --user \
         --filesystem=xdg-data/flatpak-fontconfig:ro \
-        --env="FONTCONFIG_FILE=$ROOT_CONFIG"
+        --unset-env=FONTCONFIG_FILE \
+        --env="FONTCONFIG_PATH=$DATA_DIR"
     echo 'Synced host Fontconfig rules. Restart running Flatpak apps.'
 }
 
@@ -58,16 +70,18 @@ case "${1:-}" in
         if command -v flatpak >/dev/null; then
             flatpak override --user \
                 --nofilesystem=xdg-data/flatpak-fontconfig \
-                --unset-env=FONTCONFIG_FILE
+                --unset-env=FONTCONFIG_FILE \
+                --unset-env=FONTCONFIG_PATH
         fi
         echo 'Removed host Fontconfig sync. Restart running Flatpak apps.'
         ;;
 
     state)
         printf 'Flatpak Fontconfig sync: '
-        [[ -f "$ROOT_CONFIG" ]] && echo INSTALLED || echo 'not installed'
-        printf 'Copied host snippets: '
-        find "$HOST_CONF_DIR" -maxdepth 1 -type f -name '[0-9]*.conf' 2>/dev/null | wc -l
+        [[ -f "$DATA_DIR/fonts.conf" ]] && echo INSTALLED || echo 'not installed'
+        shopt -s nullglob
+        snippets=("$DATA_DIR"/conf.d/[0-9]*.conf)
+        printf 'Copied host snippets: %d\n' "${#snippets[@]}"
         if command -v flatpak >/dev/null; then
             flatpak override --user --show 2>/dev/null || true
         fi
